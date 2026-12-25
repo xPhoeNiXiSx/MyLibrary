@@ -6,7 +6,7 @@ Le projet reprend la stack et les conventions de
 [MyCards](https://github.com/xPhoeNiXiSx/MyCards).
 
 Une barre d'onglets en bas mène aux deux collections — **Mangas** et
-**Jeux** — et au **Compte**.
+**Jeux** —, aux feuilles de **Scores** et au **Compte**.
 
 Côté mangas, deux écrans :
 
@@ -27,16 +27,20 @@ Côté jeux de société :
 - **`/jeux/[id]`** — la fiche : joueurs, durée, âge, extensions à cocher, prêt
   en cours, parties jouées
 - **`/jeux/nouveau`** — recherche BoardGameGeek, ou saisie à la main
-- **`/jeux/scores`** — feuilles de score : une partie (rami, tarot…), ses
-  joueurs et leurs points de départ, puis une ligne par manche ; totaux et
-  classement se calculent seuls. Le moins de points mène par défaut, comme au
-  rami. Chaque partie est rangée en « Rami » ou « Autres jeux » ; la liste se
-  filtre par catégorie, et les feuilles d'avant la catégorie ont été rangées
-  d'après leur titre. Le premier donneur se choisit à la création, puis la donne passe au
-  joueur suivant dans l'ordre de la table. Un seuil de défaite (500 par défaut,
-  le plus courant au rami) signale qui a perdu.
-  `/jeux/scores/nouvelle?categorie=rami&j=Anaïs:108&j=Maman:26&donneur=Maman`
-  pré-remplit la création d'une partie déjà commencée
+
+Onglet **Scores** :
+
+- **`/scores`** — feuilles de score : une partie (rami, tarot…), ses joueurs et
+  leurs points de départ, puis une ligne par manche ; totaux, classement et
+  écarts entre joueurs se calculent seuls. Le moins de points mène par défaut,
+  comme au rami. Des points de départ non nuls comptent comme la manche 1.
+  Chaque partie est rangée en « Rami » ou « Autres jeux », filtrables. Le
+  premier donneur se choisit à la création, puis la donne passe au joueur
+  suivant dans l'ordre de la table. Un seuil de défaite (500 par défaut, le
+  plus courant au rami) signale qui a perdu.
+  `/scores/nouvelle?categorie=rami&j=Anaïs:108&j=Maman:26&donneur=Maman`
+  pré-remplit la création d'une partie déjà commencée. Les anciennes adresses
+  `/jeux/scores/…` redirigent ici (`next.config.ts`).
 
 ## Jeux de société
 

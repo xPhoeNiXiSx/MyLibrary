@@ -1906,3 +1906,16 @@ button[type="submit"].link-button:hover {
 .sheet-title .subtitle {
   margin: 0;
 }
+
+/* Écart avec le joueur classé juste devant. */
+.score-gap {
+  flex-basis: 100%;
+  order: 3;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.leading .score-gap {
+  color: var(--accent);
+}

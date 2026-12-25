@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 
 import { CATEGORIES, dealerIndex, getSheet, losers, rankPlayers } from "@/lib/scores";
 
-import { Masthead } from "../../../masthead";
-import { SubmitButton } from "../../../submit-button";
+import { Masthead } from "../../masthead";
+import { SubmitButton } from "../../submit-button";
 import {
   addRoundAction,
   deleteRoundAction,
@@ -35,9 +35,9 @@ export default async function SheetPage({
   const ranked = rankPlayers(sheet.players, sheet.lowWins);
   const last = sheet.rounds.at(-1);
   const finished = sheet.finishedAt !== null;
-  const hasStart = sheet.players.some((p) => p.startPoints !== 0);
+  const hasStart = sheet.startRound;
   const count = sheet.players.length;
-  const nextRound = sheet.rounds.length + 1;
+  const nextRound = sheet.played + 1;
   const dealerOf = (round: number) => sheet.players[dealerIndex(sheet.firstDealer, round, count)];
   const nextDealer = dealerOf(nextRound);
   const lost = losers(sheet.players, sheet.lowWins, sheet.loseAt);
@@ -46,7 +46,7 @@ export default async function SheetPage({
   return (
     <main className="page narrow games">
       <Masthead />
-      <Link href="/jeux/scores" className="back-link">‹ Feuilles de score</Link>
+      <Link href="/scores" className="back-link">‹ Feuilles de score</Link>
 
       <div className="sheet-title">
         <span className="badge neutral">{sheet.category === "rami" ? "Rami" : "Autre jeu"}</span>
@@ -67,13 +67,25 @@ export default async function SheetPage({
 
       {/* Classement */}
       <ol className="scoreboard">
-        {ranked.map((p) => {
+        {ranked.map((p, index) => {
           const delta = last ? (last.points[p.id] ?? 0) : null;
+          // L'écart avec le joueur classé juste devant ; pour le premier, son
+          // avance sur le deuxième.
+          const ahead = ranked[index - 1];
+          const behind = ranked[index + 1];
+          const gap = ahead
+            ? ahead.total === p.total
+              ? `à égalité avec ${ahead.name}`
+              : `à ${Math.abs(ahead.total - p.total)} pts de ${ahead.name}`
+            : behind && behind.total !== p.total
+              ? `${Math.abs(behind.total - p.total)} pts d'avance sur ${behind.name}`
+              : null;
           return (
             <li key={p.id} className={lostIds.has(p.id) ? "lost" : p.leading ? "leading" : undefined}>
               <span className="score-rank">{p.rank}</span>
               <span className="score-name">
                 <span className="score-player">{p.name}</span>
+                {gap ? <span className="score-gap">{gap}</span> : null}
                 {p.leading ? <span className="badge">{finished ? "Gagnant" : "En tête"}</span> : null}
                 {lostIds.has(p.id) ? <span className="badge lost">Perdu</span> : null}
                 {!finished && p.id === nextDealer.id ? <span className="badge peach">Donne</span> : null}
@@ -118,7 +130,7 @@ export default async function SheetPage({
         <section id="manches">
           <div className="section-head">
             <h2>Manches</h2>
-            <span>{sheet.rounds.length}</span>
+            <span>{sheet.played}</span>
           </div>
           <div className="panel score-table-wrap">
             <table className="score-table">
@@ -133,7 +145,9 @@ export default async function SheetPage({
               <tbody>
                 {hasStart ? (
                   <tr className="start">
-                    <th scope="row">Départ</th>
+                    <th scope="row">
+                      1<small className="round-dealer">{dealerOf(1).name} · départ</small>
+                    </th>
                     {sheet.players.map((p) => (
                       <td key={p.id}>{p.startPoints}</td>
                     ))}

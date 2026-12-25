@@ -23,7 +23,10 @@ export type ScorePlayer = { id: string; name: string; startPoints: number; total
 
 export type ScoreRound = {
   id: string;
-  /** Numéro de manche, à partir de 1. */
+  /**
+   * Numéro de manche. Quand la feuille a démarré avec des points déjà
+   * marqués, ces points sont la manche 1 et la première manche saisie est la 2.
+   */
   number: number;
   /** Points de la manche, par joueur. Un joueur absent de la manche vaut 0. */
   points: Record<string, number>;
@@ -42,6 +45,10 @@ export type ScoreSheet = {
   finishedAt: Date | null;
   players: ScorePlayer[];
   rounds: ScoreRound[];
+  /** Des points de départ non nuls : ils comptent comme la manche 1. */
+  startRound: boolean;
+  /** Manches jouées, celle des points de départ comprise. */
+  played: number;
 };
 
 export type SheetSummary = {
@@ -51,6 +58,7 @@ export type SheetSummary = {
   lowWins: boolean;
   firstDealer: number;
   finishedAt: Date | null;
+  /** Manches jouées, celle des points de départ comprise. */
   rounds: number;
   players: { name: string; total: number }[];
 };
@@ -174,7 +182,9 @@ export async function getSheet(id: string): Promise<ScoreSheet | null> {
     points[e.player_id] = Number(e.points);
     byRound.set(e.round_id, points);
   }
-  const roundList = rounds.map((r, i) => ({ id: r.id, number: i + 1, points: byRound.get(r.id) ?? {} }));
+  const startRound = players.some((p) => Number(p.start_points) !== 0);
+  const offset = startRound ? 1 : 0;
+  const roundList = rounds.map((r, i) => ({ id: r.id, number: i + 1 + offset, points: byRound.get(r.id) ?? {} }));
 
   return {
     id: sheet.id,
@@ -192,6 +202,8 @@ export async function getSheet(id: string): Promise<ScoreSheet | null> {
       total: Number(p.start_points) + roundList.reduce((sum, r) => sum + (r.points[p.id] ?? 0), 0),
     })),
     rounds: roundList,
+    startRound,
+    played: roundList.length + offset,
   };
 }
 
@@ -212,7 +224,8 @@ export async function listSheets(category?: SheetCategory): Promise<SheetSummary
     totals: (number | string)[];
   }>(
     `select s.id, s.title, s.category, s.low_wins, s.first_dealer, s.finished_at,
-            (select count(*) from score_rounds r where r.sheet_id = s.id) as rounds,
+            (select count(*) from score_rounds r where r.sheet_id = s.id)
+              + (bool_or(p.start_points <> 0))::int as rounds,
             array_agg(p.name order by p.position) as names,
             array_agg(p.start_points + coalesce((
               select sum(e.points) from score_entries e where e.player_id = p.id

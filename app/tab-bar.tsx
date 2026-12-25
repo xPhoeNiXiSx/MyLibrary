@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /**
- * Barre d'onglets fixée en bas : mangas, jeux, compte. Icône et libellé, un
+ * Barre d'onglets fixée en bas : mangas, jeux, feuilles de score, compte. Icône et libellé, un
  * seul toucher pour passer d'une collection à l'autre où qu'on soit.
  * Absente de la page de connexion, où elle ne mènerait nulle part.
  */
@@ -32,6 +32,18 @@ const TABS = [
         <circle cx="15" cy="9" r="0.9" />
         <circle cx="9" cy="15" r="0.9" />
         <circle cx="15" cy="15" r="0.9" />
+      </>
+    ),
+  },
+  {
+    href: "/scores",
+    label: "Scores",
+    matches: (p: string) => p.startsWith("/scores"),
+    icon: (
+      <>
+        <path d="M8 21h8M12 17v4" />
+        <path d="M7 4h10v5a5 5 0 0 1-10 0z" />
+        <path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.9M17 6h2.5a2.5 2.5 0 0 1-2.6 3.9" />
       </>
     ),
   },

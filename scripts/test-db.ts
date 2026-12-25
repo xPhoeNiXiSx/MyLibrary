@@ -599,9 +599,15 @@ async function main() {
   await addRound(rami.id, "manche-2", { [anais]: 5, [maman]: 0, [nicolas]: 0, [thomas]: 0, "00000000-0000-0000-0000-000000000000": 7 });
   sheet = (await getSheet(rami.id))!;
   assert.equal(sheet.rounds.length, 2);
-  assert.deepEqual(sheet.rounds.map((r) => r.number), [1, 2]);
   assert.deepEqual(sheet.players.map((p) => p.total), [113, 41, 32, 2]);
   ok("une manche envoyée deux fois n'est comptée qu'une fois, joueurs étrangers ignorés");
+
+  // Les points de départ sont la manche 1 : la première manche saisie est la 2.
+  assert.equal(sheet.startRound, true);
+  assert.equal(sheet.played, 3);
+  assert.deepEqual(sheet.rounds.map((r) => r.number), [2, 3]);
+  assert.equal((await listSheets())[0].rounds, 3);
+  ok("des points de départ comptent comme la manche 1");
 
   const tie = rankPlayers([{ id: "a", name: "A", startPoints: 0, total: 5 }, { id: "b", name: "B", startPoints: 0, total: 5 }, { id: "c", name: "C", startPoints: 0, total: 9 }], true);
   assert.deepEqual(tie.map((p) => [p.name, p.rank, p.leading]), [["A", 1, true], ["B", 1, true], ["C", 3, false]]);
@@ -622,6 +628,9 @@ async function main() {
   assert.deepEqual((await listSheets("rami")).map((x) => x.title), ["Rami"]);
   assert.deepEqual((await listSheets("autre")).map((x) => x.title), ["Tarot"]);
   assert.equal((await listSheets()).length, 2);
+  const fresh = (await getSheet(tarot.id))!;
+  assert.equal(fresh.startRound, false);
+  assert.equal(fresh.played, 0);
   await deleteSheet(tarot.id);
   ok("les parties se rangent en rami ou autres jeux");
 
@@ -633,7 +642,7 @@ async function main() {
   const listed = await listSheets();
   assert.equal(listed[0].title, "Rami de Noël");
   assert.ok(listed[0].finishedAt instanceof Date);
-  assert.equal(listed[0].rounds, 1);
+  assert.equal(listed[0].rounds, 2);
   assert.deepEqual(listed[0].players.map((p) => p.total), [108, 41, 32, 2]);
   ok("annuler une manche, renommer, terminer, lister avec les totaux");
 

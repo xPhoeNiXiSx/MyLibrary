@@ -2,7 +2,12 @@ import Link from "next/link";
 
 import { CATEGORIES, categoryOf, listSheets, rankPlayers, type SheetSummary } from "@/lib/scores";
 
-import { Masthead } from "../../masthead";
+import { isDatabaseConfigured, isSchemaReady } from "@/lib/db";
+
+import { migrateAction } from "../compte/actions";
+import { DatabaseErrorScreen, SetupScreen } from "../db-screens";
+import { Masthead } from "../masthead";
+import { SubmitButton } from "../submit-button";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +17,32 @@ export default async function SheetsPage({
   searchParams: Promise<{ categorie?: string }>;
 }) {
   const { categorie } = await searchParams;
+
+  if (!isDatabaseConfigured()) return <SetupScreen title="Feuilles de score" missing={["DATABASE_URL"]} />;
+  let ready: boolean;
+  try {
+    ready = await isSchemaReady();
+  } catch (error) {
+    return (
+      <DatabaseErrorScreen title="Feuilles de score" message={error instanceof Error ? error.message : String(error)} />
+    );
+  }
+  if (!ready) {
+    return (
+      <main className="page narrow games">
+        <Masthead />
+        <h1 className="page-title">Feuilles de score</h1>
+        <div className="panel">
+          <h2>Base à mettre à jour</h2>
+          <p className="hint">Les feuilles de score ont besoin d&apos;une mise à jour de la base. Rien n&apos;est effacé.</p>
+          <form action={migrateAction} className="form">
+            <SubmitButton pending="Mise à jour…">Mettre à jour la base</SubmitButton>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
   const only = categorie ? categoryOf(categorie) : null;
   const sheets = await listSheets(only ?? undefined);
   const groups = CATEGORIES.filter((c) => !only || c.key === only)
@@ -20,22 +51,21 @@ export default async function SheetsPage({
   return (
     <main className="page narrow games">
       <Masthead />
-      <Link href="/jeux" className="back-link">‹ Mes jeux</Link>
       <div className="title-row">
         <div>
           <h1 className="page-title">Feuilles de score</h1>
           <p className="subtitle">Les points de chaque manche, les totaux se font seuls.</p>
         </div>
-        <Link href={`/jeux/scores/nouvelle${only ? `?categorie=${only}` : ""}`} className="pill-button">+ Partie</Link>
+        <Link href={`/scores/nouvelle${only ? `?categorie=${only}` : ""}`} className="pill-button">+ Partie</Link>
       </div>
       <nav className="segmented" aria-label="Catégories">
-        <Link href="/jeux/scores" className={only ? undefined : "active"} aria-current={only ? undefined : "page"}>
+        <Link href="/scores" className={only ? undefined : "active"} aria-current={only ? undefined : "page"}>
           Toutes
         </Link>
         {CATEGORIES.map(({ key, label }) => (
           <Link
             key={key}
-            href={`/jeux/scores?categorie=${key}`}
+            href={`/scores?categorie=${key}`}
             className={only === key ? "active" : undefined}
             aria-current={only === key ? "page" : undefined}
           >
@@ -75,7 +105,7 @@ function SheetItem({ sheet: s }: { sheet: SheetSummary }) {
   ).filter((p) => p.leading);
   return (
     <li>
-      <Link href={`/jeux/scores/${s.id}`} className="series-card sheet-card">
+      <Link href={`/scores/${s.id}`} className="series-card sheet-card">
         <div className="series-card-body">
           <div className="series-card-head">
             <span className="series-name">{s.title}</span>

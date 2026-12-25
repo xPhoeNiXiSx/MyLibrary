@@ -14,4 +14,6 @@ export async function migrateAction(): Promise<void> {
   await runMigrations();
   revalidatePath("/");
   revalidatePath("/compte");
+  revalidatePath("/jeux");
+  revalidatePath("/scores");
 }

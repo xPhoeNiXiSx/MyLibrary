@@ -40,11 +40,11 @@ function points(form: FormData, name: string): number {
 }
 
 export async function createSheetAction(form: FormData): Promise<void> {
-  await requireSession("/jeux/scores/nouvelle");
+  await requireSession("/scores/nouvelle");
   const category = categoryOf(form.get("category"));
   // Un rami n'a pas besoin de nom : « Rami » suffit.
   const title = text(form, "title") ?? (category === "rami" ? "Rami" : null);
-  if (!title) redirect("/jeux/scores/nouvelle?categorie=autre&erreur=titre");
+  if (!title) redirect("/scores/nouvelle?categorie=autre&erreur=titre");
   const players: { name: string; startPoints: number }[] = [];
   // Le donneur est choisi par ligne du formulaire ; les lignes vides sont
   // sautées, d'où la conversion en place à la table.
@@ -56,41 +56,41 @@ export async function createSheetAction(form: FormData): Promise<void> {
     if (i === dealerRow) firstDealer = players.length;
     players.push({ name, startPoints: points(form, `start${i}`) });
   }
-  if (players.length < 2) redirect("/jeux/scores/nouvelle?erreur=joueurs");
+  if (players.length < 2) redirect("/scores/nouvelle?erreur=joueurs");
 
   const { id } = await createSheet(
     { title, category, lowWins: form.get("lowWins") === "on", firstDealer, loseAt: threshold(form), players },
     text(form, "nonce") ?? crypto.randomUUID(),
   );
-  revalidatePath("/jeux");
-  redirect(`/jeux/scores/${id}`);
+  revalidatePath("/scores");
+  redirect(`/scores/${id}`);
 }
 
 export async function addRoundAction(form: FormData): Promise<void> {
   const id = text(form, "sheetId") ?? "";
-  await requireSession(`/jeux/scores/${id}`);
+  await requireSession(`/scores/${id}`);
   const sheet = await getSheet(id);
-  if (!sheet) redirect("/jeux/scores");
+  if (!sheet) redirect("/scores");
 
   const entries: Record<string, number> = {};
   for (const player of sheet.players) entries[player.id] = points(form, `p_${player.id}`);
   await addRound(id, text(form, "nonce") ?? crypto.randomUUID(), entries);
 
-  revalidatePath("/jeux");
-  redirect(`/jeux/scores/${id}`);
+  revalidatePath("/scores");
+  redirect(`/scores/${id}`);
 }
 
 export async function deleteRoundAction(form: FormData): Promise<void> {
   const id = text(form, "sheetId") ?? "";
-  await requireSession(`/jeux/scores/${id}`);
+  await requireSession(`/scores/${id}`);
   const roundId = text(form, "roundId");
   if (roundId) await deleteRound(id, roundId);
-  redirect(`/jeux/scores/${id}#manches`);
+  redirect(`/scores/${id}#manches`);
 }
 
 export async function updateSheetAction(form: FormData): Promise<void> {
   const id = text(form, "sheetId") ?? "";
-  await requireSession(`/jeux/scores/${id}`);
+  await requireSession(`/scores/${id}`);
   await updateSheet(id, {
     title: text(form, "title") ?? "Partie",
     category: categoryOf(form.get("category")),
@@ -98,23 +98,23 @@ export async function updateSheetAction(form: FormData): Promise<void> {
     firstDealer: Number(form.get("firstDealer") ?? 0) || 0,
     loseAt: threshold(form),
   });
-  revalidatePath("/jeux");
-  redirect(`/jeux/scores/${id}`);
+  revalidatePath("/scores");
+  redirect(`/scores/${id}`);
 }
 
 export async function finishSheetAction(form: FormData): Promise<void> {
   const id = text(form, "sheetId") ?? "";
-  await requireSession(`/jeux/scores/${id}`);
+  await requireSession(`/scores/${id}`);
   await setFinished(id, form.get("finished") === "1");
-  revalidatePath("/jeux");
-  redirect(`/jeux/scores/${id}`);
+  revalidatePath("/scores");
+  redirect(`/scores/${id}`);
 }
 
 export async function deleteSheetAction(form: FormData): Promise<void> {
   const id = text(form, "sheetId") ?? "";
-  await requireSession(`/jeux/scores/${id}`);
-  if (form.get("confirm") !== "on") redirect(`/jeux/scores/${id}?erreur=confirmation`);
+  await requireSession(`/scores/${id}`);
+  if (form.get("confirm") !== "on") redirect(`/scores/${id}?erreur=confirmation`);
   await deleteSheet(id);
-  revalidatePath("/jeux");
-  redirect("/jeux/scores");
+  revalidatePath("/scores");
+  redirect("/scores");
 }

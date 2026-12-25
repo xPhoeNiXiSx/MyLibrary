@@ -2,8 +2,8 @@ import Link from "next/link";
 
 import { CATEGORIES, MAX_PLAYERS, categoryOf } from "@/lib/scores";
 
-import { Masthead } from "../../../masthead";
-import { SubmitButton } from "../../../submit-button";
+import { Masthead } from "../../masthead";
+import { SubmitButton } from "../../submit-button";
 import { createSheetAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ export default async function NewSheetPage({
   return (
     <main className="page narrow games">
       <Masthead />
-      <Link href="/jeux/scores" className="back-link">‹ Feuilles de score</Link>
+      <Link href="/scores" className="back-link">‹ Feuilles de score</Link>
       <h1 className="page-title">Nouvelle partie</h1>
 
       <form action={createSheetAction} className="panel form">
