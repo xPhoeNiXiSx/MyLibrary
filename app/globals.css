@@ -1907,15 +1907,26 @@ button[type="submit"].link-button:hover {
   margin: 0;
 }
 
-/* Écart avec le joueur classé juste devant. */
-.score-gap {
-  flex-basis: 100%;
-  order: 3;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--fg-muted);
+/* Écart avec le joueur classé juste devant : une pastille à cheval entre les
+   deux cartes, au niveau des prénoms. */
+.scoreboard li {
+  position: relative;
 }
 
-.leading .score-gap {
-  color: var(--accent);
+.score-gap {
+  position: absolute;
+  /* Milieu de l'espace de 10 px entre deux cartes. */
+  top: -5px;
+  left: 58px;
+  transform: translateY(-50%);
+  z-index: 1;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--peach);
+  color: #3b1406;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }

@@ -69,23 +69,19 @@ export default async function SheetPage({
       <ol className="scoreboard">
         {ranked.map((p, index) => {
           const delta = last ? (last.points[p.id] ?? 0) : null;
-          // L'écart avec le joueur classé juste devant ; pour le premier, son
-          // avance sur le deuxième.
+          // L'écart avec le joueur classé juste devant, posé entre les deux cartes.
           const ahead = ranked[index - 1];
-          const behind = ranked[index + 1];
-          const gap = ahead
-            ? ahead.total === p.total
-              ? `à égalité avec ${ahead.name}`
-              : `à ${Math.abs(ahead.total - p.total)} pts de ${ahead.name}`
-            : behind && behind.total !== p.total
-              ? `${Math.abs(behind.total - p.total)} pts d'avance sur ${behind.name}`
-              : null;
+          const gap = ahead ? Math.abs(p.total - ahead.total) : null;
           return (
             <li key={p.id} className={lostIds.has(p.id) ? "lost" : p.leading ? "leading" : undefined}>
+              {gap !== null ? (
+                <span className="score-gap" aria-label={`${gap} points d'écart avec ${ahead!.name}`}>
+                  {gap === 0 ? "=" : `+${gap} pts`}
+                </span>
+              ) : null}
               <span className="score-rank">{p.rank}</span>
               <span className="score-name">
                 <span className="score-player">{p.name}</span>
-                {gap ? <span className="score-gap">{gap}</span> : null}
                 {p.leading ? <span className="badge">{finished ? "Gagnant" : "En tête"}</span> : null}
                 {lostIds.has(p.id) ? <span className="badge lost">Perdu</span> : null}
                 {!finished && p.id === nextDealer.id ? <span className="badge peach">Donne</span> : null}
