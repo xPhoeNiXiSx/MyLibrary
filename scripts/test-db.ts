@@ -19,6 +19,17 @@ import {
 } from "../lib/db";
 import { readSearchIds, readThings } from "../lib/bgg";
 import {
+  addRound,
+  createSheet,
+  deleteRound,
+  deleteSheet,
+  getSheet,
+  listSheets,
+  rankPlayers,
+  setFinished,
+  updateSheet,
+} from "../lib/scores";
+import {
   daysBetween,
   durationLabel,
   formatGaps,
@@ -541,6 +552,64 @@ async function main() {
     ["13", "27710"],
   );
   ok("BoardGameGeek : identifiants d'une recherche, dans l'ordre");
+
+  // --- Feuilles de score -------------------------------------------------
+
+  const rami = await createSheet(
+    {
+      title: "Rami",
+      lowWins: true,
+      players: [
+        { name: "Anaïs", startPoints: 108 },
+        { name: "Maman", startPoints: 26 },
+        { name: "Nicolas", startPoints: 2 },
+        { name: "Thomas", startPoints: 0 },
+      ],
+    },
+    "nonce-creation",
+  );
+  assert.equal(rami.created, true);
+  assert.deepEqual(
+    await createSheet({ title: "Rami", lowWins: true, players: [{ name: "X", startPoints: 0 }, { name: "Y", startPoints: 0 }] }, "nonce-creation"),
+    { id: rami.id, created: false },
+  );
+  ok("une feuille envoyée deux fois n'est créée qu'une fois");
+
+  let sheet = (await getSheet(rami.id))!;
+  assert.deepEqual(sheet.players.map((p) => [p.name, p.total]), [["Anaïs", 108], ["Maman", 26], ["Nicolas", 2], ["Thomas", 0]]);
+  assert.deepEqual(rankPlayers(sheet.players, true).map((p) => [p.name, p.rank, p.leading]), [["Thomas", 1, true], ["Nicolas", 2, false], ["Maman", 3, false], ["Anaïs", 4, false]]);
+  assert.equal(rankPlayers(sheet.players, false)[0].name, "Anaïs");
+  ok("points de départ et classement, le moins de points en tête au rami");
+
+  const [anais, maman, nicolas, thomas] = sheet.players.map((p) => p.id);
+  await addRound(rami.id, "manche-1", { [anais]: 0, [maman]: 15, [nicolas]: 30, [thomas]: 2 });
+  await addRound(rami.id, "manche-1", { [anais]: 99, [maman]: 99, [nicolas]: 99, [thomas]: 99 });
+  await addRound(rami.id, "manche-2", { [anais]: 5, [maman]: 0, [nicolas]: 0, [thomas]: 0, "00000000-0000-0000-0000-000000000000": 7 });
+  sheet = (await getSheet(rami.id))!;
+  assert.equal(sheet.rounds.length, 2);
+  assert.deepEqual(sheet.rounds.map((r) => r.number), [1, 2]);
+  assert.deepEqual(sheet.players.map((p) => p.total), [113, 41, 32, 2]);
+  ok("une manche envoyée deux fois n'est comptée qu'une fois, joueurs étrangers ignorés");
+
+  const tie = rankPlayers([{ id: "a", name: "A", startPoints: 0, total: 5 }, { id: "b", name: "B", startPoints: 0, total: 5 }, { id: "c", name: "C", startPoints: 0, total: 9 }], true);
+  assert.deepEqual(tie.map((p) => [p.name, p.rank, p.leading]), [["A", 1, true], ["B", 1, true], ["C", 3, false]]);
+  ok("les ex æquo partagent leur rang");
+
+  await deleteRound(rami.id, sheet.rounds[1].id);
+  assert.deepEqual((await getSheet(rami.id))!.players.map((p) => p.total), [108, 41, 32, 2]);
+  await updateSheet(rami.id, { title: "Rami de Noël", lowWins: true });
+  await setFinished(rami.id, true);
+  const listed = await listSheets();
+  assert.equal(listed[0].title, "Rami de Noël");
+  assert.ok(listed[0].finishedAt instanceof Date);
+  assert.equal(listed[0].rounds, 1);
+  assert.deepEqual(listed[0].players.map((p) => p.total), [108, 41, 32, 2]);
+  ok("annuler une manche, renommer, terminer, lister avec les totaux");
+
+  await deleteSheet(rami.id);
+  assert.equal(await getSheet(rami.id), null);
+  assert.equal((await query(`select 1 from score_players where sheet_id = $1`, [rami.id])).length, 0);
+  ok("supprimer une feuille emporte joueurs et manches");
 
   // --- Limitation des connexions ---------------------------------------
 

@@ -22,6 +22,8 @@ import {
   type PlayersFilter,
 } from "@/lib/games";
 
+import { listSheets, rankPlayers } from "@/lib/scores";
+
 import { migrateAction } from "../compte/actions";
 import { DatabaseErrorScreen, SetupScreen } from "../db-screens";
 import { Masthead } from "../masthead";
@@ -112,7 +114,7 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
   };
 
   const filteringNow = Boolean(players || duration);
-  const [games, counts, view, expansions, tonight] = await Promise.all([
+  const [games, counts, view, expansions, tonight, sheets] = await Promise.all([
     listGames({ list, players, duration }),
     gameCounts(),
     getGamesView(),
@@ -121,7 +123,9 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
     list === "collection" && !filteringNow
       ? listGames({ list: "collection", players: "3-4", duration: "60" })
       : Promise.resolve([]),
+    listSheets(),
   ]);
+  const openSheets = sheets.filter((sheet) => sheet.finishedAt === null);
   const today = parisToday();
   const filtering = filteringNow;
   const filtersOpen = current.filtres === "1";
@@ -140,6 +144,31 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
         </div>
         <Link href="/jeux/nouveau" className="pill-button">+ Jeu</Link>
       </div>
+
+      {/* Parties dont on compte les points */}
+      <section className="sheets-strip">
+        {openSheets.slice(0, 2).map((sheet) => {
+          const leaders = rankPlayers(
+            sheet.players.map((p, i) => ({ id: String(i), name: p.name, startPoints: 0, total: p.total })),
+            sheet.lowWins,
+          ).filter((p) => p.leading);
+          return (
+            <Link key={sheet.id} href={`/jeux/scores/${sheet.id}`} className="series-card sheet-card">
+              <div className="series-card-body">
+                <div className="series-card-head">
+                  <span className="series-name">{sheet.title}</span>
+                  <span className="badge">Partie en cours</span>
+                </div>
+                <span className="series-line">
+                  <span className="series-next">En tête : {leaders.map((p) => p.name).join(" et ")}</span>
+                  <span className="series-count"> · manche {sheet.rounds + 1}</span>
+                </span>
+              </div>
+            </Link>
+          );
+        })}
+        <Link href="/jeux/scores" className="filter-button">Feuilles de score</Link>
+      </section>
 
       <div className="games-tools">
         <nav className="segmented" aria-label="Listes">

@@ -1,0 +1,98 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+
+import { isAuthenticated } from "@/lib/auth";
+import {
+  MAX_PLAYERS,
+  addRound,
+  createSheet,
+  deleteRound,
+  deleteSheet,
+  getSheet,
+  setFinished,
+  updateSheet,
+} from "@/lib/scores";
+
+async function requireSession(next: string): Promise<void> {
+  if (!(await isAuthenticated())) redirect(`/login?next=${encodeURIComponent(next)}`);
+}
+
+function text(form: FormData, name: string): string | null {
+  const value = form.get(name);
+  if (typeof value !== "string") return null;
+  const trimmed = value.replace(/\s+/g, " ").trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+/** Un entier, éventuellement négatif ; vide ou illisible vaut 0. */
+function points(form: FormData, name: string): number {
+  const value = text(form, name)?.replace(/\s/g, "").replace("−", "-");
+  return value && /^-?\d{1,6}$/.test(value) ? Number(value) : 0;
+}
+
+export async function createSheetAction(form: FormData): Promise<void> {
+  await requireSession("/jeux/scores/nouvelle");
+  const title = text(form, "title") ?? "Partie";
+  const players: { name: string; startPoints: number }[] = [];
+  for (let i = 0; i < MAX_PLAYERS; i += 1) {
+    const name = text(form, `name${i}`);
+    if (name) players.push({ name, startPoints: points(form, `start${i}`) });
+  }
+  if (players.length < 2) redirect("/jeux/scores/nouvelle?erreur=joueurs");
+
+  const { id } = await createSheet(
+    { title, lowWins: form.get("lowWins") === "on", players },
+    text(form, "nonce") ?? crypto.randomUUID(),
+  );
+  revalidatePath("/jeux");
+  redirect(`/jeux/scores/${id}`);
+}
+
+export async function addRoundAction(form: FormData): Promise<void> {
+  const id = text(form, "sheetId") ?? "";
+  await requireSession(`/jeux/scores/${id}`);
+  const sheet = await getSheet(id);
+  if (!sheet) redirect("/jeux/scores");
+
+  const entries: Record<string, number> = {};
+  for (const player of sheet.players) entries[player.id] = points(form, `p_${player.id}`);
+  await addRound(id, text(form, "nonce") ?? crypto.randomUUID(), entries);
+
+  revalidatePath("/jeux");
+  redirect(`/jeux/scores/${id}`);
+}
+
+export async function deleteRoundAction(form: FormData): Promise<void> {
+  const id = text(form, "sheetId") ?? "";
+  await requireSession(`/jeux/scores/${id}`);
+  const roundId = text(form, "roundId");
+  if (roundId) await deleteRound(id, roundId);
+  redirect(`/jeux/scores/${id}#manches`);
+}
+
+export async function updateSheetAction(form: FormData): Promise<void> {
+  const id = text(form, "sheetId") ?? "";
+  await requireSession(`/jeux/scores/${id}`);
+  await updateSheet(id, { title: text(form, "title") ?? "Partie", lowWins: form.get("lowWins") === "on" });
+  revalidatePath("/jeux");
+  redirect(`/jeux/scores/${id}`);
+}
+
+export async function finishSheetAction(form: FormData): Promise<void> {
+  const id = text(form, "sheetId") ?? "";
+  await requireSession(`/jeux/scores/${id}`);
+  await setFinished(id, form.get("finished") === "1");
+  revalidatePath("/jeux");
+  redirect(`/jeux/scores/${id}`);
+}
+
+export async function deleteSheetAction(form: FormData): Promise<void> {
+  const id = text(form, "sheetId") ?? "";
+  await requireSession(`/jeux/scores/${id}`);
+  if (form.get("confirm") !== "on") redirect(`/jeux/scores/${id}?erreur=confirmation`);
+  await deleteSheet(id);
+  revalidatePath("/jeux");
+  redirect("/jeux/scores");
+}

@@ -141,4 +141,49 @@ export const SCHEMA_STATEMENTS: string[] = [
 
   `create index if not exists game_plays_game_idx
      on game_plays (game_id, played_on desc)`,
+
+  // --- Feuilles de score --------------------------------------------------
+
+  // Une partie dont on compte les points (rami, tarot…). `low_wins` : au rami,
+  // les points sont des pénalités, le moins chargé mène. `nonce` : jeton du
+  // formulaire de création, pour qu'un double envoi ne crée qu'une partie.
+  `create table if not exists score_sheets (
+     id           uuid primary key default gen_random_uuid(),
+     title        text not null,
+     low_wins     boolean not null default true,
+     nonce        text unique,
+     created_at   timestamptz not null default now(),
+     finished_at  timestamptz
+   )`,
+
+  // Les joueurs, dans l'ordre de la table. `start_points` : les points déjà
+  // acquis quand la feuille est créée en cours de partie.
+  `create table if not exists score_players (
+     id            uuid primary key default gen_random_uuid(),
+     sheet_id      uuid not null references score_sheets (id) on delete cascade,
+     position      integer not null,
+     name          text not null,
+     start_points  integer not null default 0,
+     unique (sheet_id, position)
+   )`,
+
+  // Une manche. Même rôle du `nonce` : un double toucher n'ajoute pas deux fois
+  // la même manche.
+  `create table if not exists score_rounds (
+     id          uuid primary key default gen_random_uuid(),
+     sheet_id    uuid not null references score_sheets (id) on delete cascade,
+     nonce       text not null,
+     created_at  timestamptz not null default now(),
+     unique (sheet_id, nonce)
+   )`,
+
+  `create table if not exists score_entries (
+     round_id   uuid not null references score_rounds (id) on delete cascade,
+     player_id  uuid not null references score_players (id) on delete cascade,
+     points     integer not null,
+     primary key (round_id, player_id)
+   )`,
+
+  `create index if not exists score_rounds_sheet_idx
+     on score_rounds (sheet_id, created_at)`,
 ];

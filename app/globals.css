@@ -1626,3 +1626,158 @@ button[type="submit"].link-button:hover {
     grid-template-columns: repeat(9, minmax(0, 1fr));
   }
 }
+
+/* --- Feuilles de score ---------------------------------------------------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.scoreboard {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scoreboard li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--glass);
+  border: 1px solid var(--border);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
+/* Celui qui mène : un voile menthe, comme la carte du prochain achat. */
+.scoreboard li.leading {
+  background: linear-gradient(120deg, rgba(94, 234, 212, 0.18), rgba(94, 234, 212, 0.04));
+  border-color: rgba(94, 234, 212, 0.4);
+}
+
+.score-rank {
+  flex: none;
+  width: 28px;
+  font-family: var(--font-serif-stack);
+  font-style: italic;
+  font-size: 1.5rem;
+  color: var(--fg-muted);
+}
+
+.leading .score-rank {
+  color: var(--accent);
+}
+
+.score-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.score-total {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.score-total em {
+  font-size: 2.125rem;
+  line-height: 1;
+}
+
+.score-total small {
+  font-size: 0.6875rem;
+  color: var(--fg-muted);
+}
+
+.round-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.player-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.score-table-wrap {
+  padding: 6px 4px;
+  overflow-x: auto;
+}
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-table th,
+.score-table td {
+  padding: 8px 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.score-table th:first-child {
+  text-align: left;
+  color: var(--fg-muted);
+  font-weight: 500;
+}
+
+.score-table thead th {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.score-table tbody tr + tr,
+.score-table tbody tr:first-child {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.score-table tr.start td {
+  color: var(--fg-muted);
+}
+
+.score-table tfoot td {
+  font-weight: 800;
+  color: var(--accent);
+  border-top: 1px solid var(--border-strong);
+}
+
+.score-table tfoot th {
+  border-top: 1px solid var(--border-strong);
+}
+
+.sheets-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sheets-strip > .filter-button {
+  align-self: flex-start;
+}
+
+.sheet-card .series-card-head {
+  align-items: center;
+}

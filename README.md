@@ -27,6 +27,11 @@ Côté jeux de société :
 - **`/jeux/[id]`** — la fiche : joueurs, durée, âge, extensions à cocher, prêt
   en cours, parties jouées
 - **`/jeux/nouveau`** — recherche BoardGameGeek, ou saisie à la main
+- **`/jeux/scores`** — feuilles de score : une partie (rami, tarot…), ses
+  joueurs et leurs points de départ, puis une ligne par manche ; totaux et
+  classement se calculent seuls. Le moins de points mène par défaut, comme au
+  rami. `/jeux/scores/nouvelle?titre=Rami&j=Anaïs:108&j=Maman:26` pré-remplit
+  la création d'une partie déjà commencée
 
 ## Jeux de société
 
@@ -200,6 +205,7 @@ panneau indique la date du dernier passage (`migrations.last_run` dans
 | `lib/sources.ts`     | Google Books et MangaDex — serveur uniquement              |
 | `lib/refresh.ts`     | Actualisation d'une série depuis les sources               |
 | `lib/games.ts`       | Jeux, extensions, prêts, parties, filtres de la liste      |
+| `lib/scores.ts`      | Feuilles de score : joueurs, manches, classement           |
 | `lib/bgg.ts`         | BoardGameGeek — serveur uniquement                         |
 | `lib/format.ts`      | Mises en forme utilisables côté navigateur                 |
 | `lib/money.ts`       | Montants en centimes, formatage et saisie en euros         |
