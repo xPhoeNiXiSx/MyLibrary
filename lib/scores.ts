@@ -36,6 +36,8 @@ export type ScoreSheet = {
   id: string;
   title: string;
   category: SheetCategory;
+  /** Jour de la partie, `AAAA-MM-JJ`. */
+  playedOn: string;
   lowWins: boolean;
   /** Place à la table de celui qui a distribué la manche 1. */
   firstDealer: number;
@@ -55,6 +57,7 @@ export type SheetSummary = {
   id: string;
   title: string;
   category: SheetCategory;
+  playedOn: string;
   lowWins: boolean;
   firstDealer: number;
   finishedAt: Date | null;
@@ -107,6 +110,8 @@ export async function createSheet(
   input: {
     title: string;
     category: SheetCategory;
+    /** `AAAA-MM-JJ` ; par défaut, aujourd'hui à Paris. */
+    playedOn?: string | null;
     lowWins: boolean;
     firstDealer?: number;
     loseAt?: number | null;
@@ -116,10 +121,13 @@ export async function createSheet(
 ): Promise<{ id: string; created: boolean }> {
   const firstDealer = Math.min(Math.max(input.firstDealer ?? 0, 0), Math.max(input.players.length - 1, 0));
   const inserted = await query<{ id: string }>(
-    `insert into score_sheets (title, category, low_wins, nonce, first_dealer, lose_at)
-     values ($1, $2, $3, $4, $5, $6)
+    `insert into score_sheets (title, category, low_wins, nonce, first_dealer, lose_at, played_on)
+     values ($1, $2, $3, $4, $5, $6, coalesce($7::date, (now() at time zone 'Europe/Paris')::date))
      on conflict (nonce) do nothing returning id`,
-    [input.title, input.category, input.lowWins, nonce, firstDealer, input.loseAt === undefined ? 500 : input.loseAt],
+    [
+      input.title, input.category, input.lowWins, nonce, firstDealer,
+      input.loseAt === undefined ? 500 : input.loseAt, input.playedOn ?? null,
+    ],
   );
   if (!inserted[0]) {
     const existing = await query<{ id: string }>(`select id from score_sheets where nonce = $1`, [nonce]);
@@ -146,13 +154,15 @@ export async function getSheet(id: string): Promise<ScoreSheet | null> {
     id: string;
     title: string;
     category: string | null;
+    played_on: string;
     low_wins: boolean;
     first_dealer: number;
     lose_at: number | null;
     created_at: string | Date;
     finished_at: string | Date | null;
   }>(
-    `select id, title, category, low_wins, first_dealer, lose_at, created_at, finished_at
+    `select id, title, category, to_char(played_on, 'YYYY-MM-DD') as played_on,
+            low_wins, first_dealer, lose_at, created_at, finished_at
        from score_sheets where id = $1`,
     [id],
   );
@@ -190,6 +200,7 @@ export async function getSheet(id: string): Promise<ScoreSheet | null> {
     id: sheet.id,
     title: sheet.title,
     category: categoryOf(sheet.category),
+    playedOn: sheet.played_on,
     lowWins: sheet.low_wins,
     firstDealer: Number(sheet.first_dealer),
     loseAt: sheet.lose_at === null ? null : Number(sheet.lose_at),
@@ -216,6 +227,7 @@ export async function listSheets(category?: SheetCategory): Promise<SheetSummary
     id: string;
     title: string;
     category: string | null;
+    played_on: string;
     low_wins: boolean;
     first_dealer: number;
     finished_at: string | Date | null;
@@ -223,7 +235,8 @@ export async function listSheets(category?: SheetCategory): Promise<SheetSummary
     names: string[];
     totals: (number | string)[];
   }>(
-    `select s.id, s.title, s.category, s.low_wins, s.first_dealer, s.finished_at,
+    `select s.id, s.title, s.category, to_char(s.played_on, 'YYYY-MM-DD') as played_on,
+            s.low_wins, s.first_dealer, s.finished_at,
             (select count(*) from score_rounds r where r.sheet_id = s.id)
               + (bool_or(p.start_points <> 0))::int as rounds,
             array_agg(p.name order by p.position) as names,
@@ -233,13 +246,14 @@ export async function listSheets(category?: SheetCategory): Promise<SheetSummary
        from score_sheets s join score_players p on p.sheet_id = s.id
       where $1::text is null or coalesce(s.category, 'autre') = $1
       group by s.id
-      order by s.finished_at is not null, s.created_at desc`,
+      order by s.finished_at is not null, s.played_on desc, s.created_at desc`,
     [category ?? null],
   );
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
     category: categoryOf(r.category),
+    playedOn: r.played_on,
     lowWins: r.low_wins,
     firstDealer: Number(r.first_dealer),
     finishedAt: r.finished_at ? new Date(r.finished_at) : null,
@@ -280,6 +294,7 @@ export async function updateSheet(
   fields: {
     title: string;
     category: SheetCategory;
+    playedOn: string | null;
     lowWins: boolean;
     firstDealer: number;
     loseAt: number | null;
@@ -289,10 +304,11 @@ export async function updateSheet(
   await query(
     `update score_sheets
         set title = $2, low_wins = $3, lose_at = $5, category = $6,
+            played_on = coalesce($7::date, played_on),
             first_dealer = least(greatest($4::int, 0),
               (select count(*) - 1 from score_players where sheet_id = $1))
       where id = $1`,
-    [id, fields.title, fields.lowWins, fields.firstDealer, fields.loseAt, fields.category],
+    [id, fields.title, fields.lowWins, fields.firstDealer, fields.loseAt, fields.category, fields.playedOn],
   );
 }
 

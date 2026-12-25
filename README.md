@@ -34,7 +34,8 @@ Onglet **Scores** :
   leurs points de départ, puis une ligne par manche ; totaux, classement et
   écarts entre joueurs se calculent seuls. Le moins de points mène par défaut,
   comme au rami. Des points de départ non nuls comptent comme la manche 1.
-  Chaque partie est rangée en « Rami » ou « Autres jeux », filtrables. Le
+  Chaque partie porte une date (aujourd'hui par défaut, modifiable) et est
+  rangée en « Rami » ou « Autres jeux », filtrables. Le
   premier donneur se choisit à la création, puis la donne passe au joueur
   suivant dans l'ordre de la table. Un seuil de défaite (500 par défaut, le
   plus courant au rami) signale qui a perdu.

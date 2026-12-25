@@ -27,6 +27,12 @@ function text(form: FormData, name: string): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
+/** Une date `AAAA-MM-JJ` valide, ou `null`. */
+function isoDate(form: FormData, name: string): string | null {
+  const value = text(form, name);
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null;
+}
+
 /** Seuil de défaite : un entier positif, ou `null` si le champ est vide. */
 function threshold(form: FormData): number | null {
   const value = text(form, "loseAt")?.replace(/\s/g, "");
@@ -59,7 +65,15 @@ export async function createSheetAction(form: FormData): Promise<void> {
   if (players.length < 2) redirect("/scores/nouvelle?erreur=joueurs");
 
   const { id } = await createSheet(
-    { title, category, lowWins: form.get("lowWins") === "on", firstDealer, loseAt: threshold(form), players },
+    {
+      title,
+      category,
+      playedOn: isoDate(form, "playedOn"),
+      lowWins: form.get("lowWins") === "on",
+      firstDealer,
+      loseAt: threshold(form),
+      players,
+    },
     text(form, "nonce") ?? crypto.randomUUID(),
   );
   revalidatePath("/scores");
@@ -94,6 +108,7 @@ export async function updateSheetAction(form: FormData): Promise<void> {
   await updateSheet(id, {
     title: text(form, "title") ?? "Partie",
     category: categoryOf(form.get("category")),
+    playedOn: isoDate(form, "playedOn"),
     lowWins: form.get("lowWins") === "on",
     firstDealer: Number(form.get("firstDealer") ?? 0) || 0,
     loseAt: threshold(form),

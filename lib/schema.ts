@@ -203,4 +203,12 @@ export const SCHEMA_STATEMENTS: string[] = [
   `update score_sheets
       set category = case when title ilike '%rami%' then 'rami' else 'autre' end
     where category is null`,
+
+  // Date de la partie, modifiable : une partie peut être saisie après coup.
+  `alter table score_sheets add column if not exists played_on date`,
+
+  // Les feuilles d'avant la date prennent leur jour de création, à Paris.
+  `update score_sheets
+      set played_on = (created_at at time zone 'Europe/Paris')::date
+    where played_on is null`,
 ];

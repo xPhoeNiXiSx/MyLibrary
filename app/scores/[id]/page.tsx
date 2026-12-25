@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { longDate } from "@/lib/format";
 import { CATEGORIES, dealerIndex, getSheet, losers, rankPlayers } from "@/lib/scores";
 
 import { Masthead } from "../../masthead";
@@ -49,7 +50,12 @@ export default async function SheetPage({
       <Link href="/scores" className="back-link">‹ Feuilles de score</Link>
 
       <div className="sheet-title">
-        <span className="badge neutral">{sheet.category === "rami" ? "Rami" : "Autre jeu"}</span>
+        <div className="chip-row">
+          <span className="badge neutral">{sheet.category === "rami" ? "Rami" : "Autre jeu"}</span>
+          <span className="badge neutral">
+            {longDate(sheet.playedOn)} {sheet.playedOn.slice(0, 4)}
+          </span>
+        </div>
         <h1 className="page-title">{sheet.title}</h1>
         <p className="subtitle">
           {finished ? "Partie terminée" : `Manche ${nextRound} · ${nextDealer.name} distribue`} ·{" "}
@@ -196,6 +202,10 @@ export default async function SheetPage({
           <label>
             Nom de la partie
             <input name="title" defaultValue={sheet.title} required />
+          </label>
+          <label>
+            Date
+            <input type="date" name="playedOn" defaultValue={sheet.playedOn} required />
           </label>
           <label>
             Catégorie

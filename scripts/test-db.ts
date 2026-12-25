@@ -110,7 +110,7 @@ async function main() {
 
   // Une base initialisée avant le dernier ajout au schéma doit le voir. Le
   // repère est la colonne testée par `isSchemaReady` : à faire suivre.
-  const marker = SCHEMA_STATEMENTS.findIndex((st) => st.includes("add column if not exists category"));
+  const marker = SCHEMA_STATEMENTS.findIndex((st) => st.includes("add column if not exists played_on"));
   assert.ok(marker > 0);
   for (const statement of SCHEMA_STATEMENTS.slice(0, marker)) await query(statement);
   assert.equal(await isSchemaReady(), false);
@@ -629,12 +629,17 @@ async function main() {
   assert.deepEqual((await listSheets("autre")).map((x) => x.title), ["Tarot"]);
   assert.equal((await listSheets()).length, 2);
   const fresh = (await getSheet(tarot.id))!;
+  assert.match(fresh.playedOn, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(fresh.startRound, false);
   assert.equal(fresh.played, 0);
   await deleteSheet(tarot.id);
   ok("les parties se rangent en rami ou autres jeux");
 
-  await updateSheet(rami.id, { title: "Rami de Noël", category: "rami", lowWins: true, firstDealer: 9, loseAt: null });
+  await updateSheet(rami.id, { title: "Rami de Noël", category: "rami", playedOn: "2026-12-24", lowWins: true, firstDealer: 9, loseAt: null });
+  assert.equal((await getSheet(rami.id))!.playedOn, "2026-12-24");
+  await updateSheet(rami.id, { title: "Rami de Noël", category: "rami", playedOn: null, lowWins: true, firstDealer: 9, loseAt: null });
+  assert.equal((await getSheet(rami.id))!.playedOn, "2026-12-24");
+  ok("une partie porte une date, aujourd'hui par défaut, modifiable");
   assert.equal((await getSheet(rami.id))!.loseAt, null);
   assert.equal((await getSheet(rami.id))!.firstDealer, 3);
   ok("le premier donneur reste dans la table, même mal saisi");

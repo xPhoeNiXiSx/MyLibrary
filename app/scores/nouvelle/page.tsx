@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { parisToday } from "@/lib/format";
 import { CATEGORIES, MAX_PLAYERS, categoryOf } from "@/lib/scores";
 
 import { Masthead } from "../../masthead";
@@ -59,6 +60,10 @@ export default async function NewSheetPage({
           <small>Facultatif pour un rami. Obligatoire pour un autre jeu.</small>
         </label>
         {erreur === "titre" ? <p className="error">Donne le nom du jeu.</p> : null}
+        <label>
+          Date
+          <input type="date" name="playedOn" defaultValue={parisToday()} required />
+        </label>
         <label className="check-row">
           <input type="checkbox" name="lowWins" defaultChecked />
           <span>

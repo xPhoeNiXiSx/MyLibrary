@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CATEGORIES, categoryOf, listSheets, rankPlayers, type SheetSummary } from "@/lib/scores";
 
 import { isDatabaseConfigured, isSchemaReady } from "@/lib/db";
+import { longDate } from "@/lib/format";
 
 import { migrateAction } from "../compte/actions";
 import { DatabaseErrorScreen, SetupScreen } from "../db-screens";
@@ -109,14 +110,15 @@ function SheetItem({ sheet: s }: { sheet: SheetSummary }) {
         <div className="series-card-body">
           <div className="series-card-head">
             <span className="series-name">{s.title}</span>
-            <span className="series-count">
-              {s.finishedAt ? "Terminée" : `${s.rounds} manche${s.rounds > 1 ? "s" : ""}`}
-            </span>
+            <span className="series-count">{longDate(s.playedOn)}</span>
           </div>
           <span className="series-line">
             <span className="series-next">
               {s.finishedAt ? "Gagné par " : "En tête : "}
               {leaders.map((p) => p.name).join(" et ")}
+            </span>
+            <span className="series-count">
+              {" "}· {s.finishedAt ? "terminée" : `${s.rounds} manche${s.rounds > 1 ? "s" : ""}`}
             </span>
           </span>
           <span className="subtitle">{s.players.map((p) => `${p.name} ${p.total}`).join(" · ")}</span>
