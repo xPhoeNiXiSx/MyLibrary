@@ -5,6 +5,17 @@ import { query } from "@/lib/db";
  * classement se déduisent. Rien de calculé n'est stocké.
  */
 
+/** Catégories de parties : le rami à part, tout le reste ensemble. */
+export type SheetCategory = "rami" | "autre";
+export const CATEGORIES: { key: SheetCategory; label: string }[] = [
+  { key: "rami", label: "Rami" },
+  { key: "autre", label: "Autres jeux" },
+];
+
+export function categoryOf(value: unknown): SheetCategory {
+  return value === "rami" ? "rami" : "autre";
+}
+
 /** Nombre de joueurs maximum d'une feuille : au-delà, la grille ne tient plus. */
 export const MAX_PLAYERS = 8;
 
@@ -21,6 +32,7 @@ export type ScoreRound = {
 export type ScoreSheet = {
   id: string;
   title: string;
+  category: SheetCategory;
   lowWins: boolean;
   /** Place à la table de celui qui a distribué la manche 1. */
   firstDealer: number;
@@ -35,6 +47,7 @@ export type ScoreSheet = {
 export type SheetSummary = {
   id: string;
   title: string;
+  category: SheetCategory;
   lowWins: boolean;
   firstDealer: number;
   finishedAt: Date | null;
@@ -85,6 +98,7 @@ export function rankPlayers(players: ScorePlayer[], lowWins: boolean): Ranked[] 
 export async function createSheet(
   input: {
     title: string;
+    category: SheetCategory;
     lowWins: boolean;
     firstDealer?: number;
     loseAt?: number | null;
@@ -94,9 +108,10 @@ export async function createSheet(
 ): Promise<{ id: string; created: boolean }> {
   const firstDealer = Math.min(Math.max(input.firstDealer ?? 0, 0), Math.max(input.players.length - 1, 0));
   const inserted = await query<{ id: string }>(
-    `insert into score_sheets (title, low_wins, nonce, first_dealer, lose_at) values ($1, $2, $3, $4, $5)
+    `insert into score_sheets (title, category, low_wins, nonce, first_dealer, lose_at)
+     values ($1, $2, $3, $4, $5, $6)
      on conflict (nonce) do nothing returning id`,
-    [input.title, input.lowWins, nonce, firstDealer, input.loseAt === undefined ? 500 : input.loseAt],
+    [input.title, input.category, input.lowWins, nonce, firstDealer, input.loseAt === undefined ? 500 : input.loseAt],
   );
   if (!inserted[0]) {
     const existing = await query<{ id: string }>(`select id from score_sheets where nonce = $1`, [nonce]);
@@ -122,13 +137,15 @@ export async function getSheet(id: string): Promise<ScoreSheet | null> {
   const sheets = await query<{
     id: string;
     title: string;
+    category: string | null;
     low_wins: boolean;
     first_dealer: number;
     lose_at: number | null;
     created_at: string | Date;
     finished_at: string | Date | null;
   }>(
-    `select id, title, low_wins, first_dealer, lose_at, created_at, finished_at from score_sheets where id = $1`,
+    `select id, title, category, low_wins, first_dealer, lose_at, created_at, finished_at
+       from score_sheets where id = $1`,
     [id],
   );
   const sheet = sheets[0];
@@ -162,6 +179,7 @@ export async function getSheet(id: string): Promise<ScoreSheet | null> {
   return {
     id: sheet.id,
     title: sheet.title,
+    category: categoryOf(sheet.category),
     lowWins: sheet.low_wins,
     firstDealer: Number(sheet.first_dealer),
     loseAt: sheet.lose_at === null ? null : Number(sheet.lose_at),
@@ -177,11 +195,15 @@ export async function getSheet(id: string): Promise<ScoreSheet | null> {
   };
 }
 
-/** Parties en cours d'abord, puis les terminées, les plus récentes en tête. */
-export async function listSheets(): Promise<SheetSummary[]> {
+/**
+ * Parties en cours d'abord, puis les terminées, les plus récentes en tête ;
+ * d'une seule catégorie si on la précise.
+ */
+export async function listSheets(category?: SheetCategory): Promise<SheetSummary[]> {
   const rows = await query<{
     id: string;
     title: string;
+    category: string | null;
     low_wins: boolean;
     first_dealer: number;
     finished_at: string | Date | null;
@@ -189,19 +211,22 @@ export async function listSheets(): Promise<SheetSummary[]> {
     names: string[];
     totals: (number | string)[];
   }>(
-    `select s.id, s.title, s.low_wins, s.first_dealer, s.finished_at,
+    `select s.id, s.title, s.category, s.low_wins, s.first_dealer, s.finished_at,
             (select count(*) from score_rounds r where r.sheet_id = s.id) as rounds,
             array_agg(p.name order by p.position) as names,
             array_agg(p.start_points + coalesce((
               select sum(e.points) from score_entries e where e.player_id = p.id
             ), 0) order by p.position) as totals
        from score_sheets s join score_players p on p.sheet_id = s.id
+      where $1::text is null or coalesce(s.category, 'autre') = $1
       group by s.id
       order by s.finished_at is not null, s.created_at desc`,
+    [category ?? null],
   );
   return rows.map((r) => ({
     id: r.id,
     title: r.title,
+    category: categoryOf(r.category),
     lowWins: r.low_wins,
     firstDealer: Number(r.first_dealer),
     finishedAt: r.finished_at ? new Date(r.finished_at) : null,
@@ -239,16 +264,22 @@ export async function deleteRound(sheetId: string, roundId: string): Promise<voi
 
 export async function updateSheet(
   id: string,
-  fields: { title: string; lowWins: boolean; firstDealer: number; loseAt: number | null },
+  fields: {
+    title: string;
+    category: SheetCategory;
+    lowWins: boolean;
+    firstDealer: number;
+    loseAt: number | null;
+  },
 ): Promise<void> {
   // La place est bornée au nombre de joueurs de la feuille.
   await query(
     `update score_sheets
-        set title = $2, low_wins = $3, lose_at = $5,
+        set title = $2, low_wins = $3, lose_at = $5, category = $6,
             first_dealer = least(greatest($4::int, 0),
               (select count(*) - 1 from score_players where sheet_id = $1))
       where id = $1`,
-    [id, fields.title, fields.lowWins, fields.firstDealer, fields.loseAt],
+    [id, fields.title, fields.lowWins, fields.firstDealer, fields.loseAt, fields.category],
   );
 }
 

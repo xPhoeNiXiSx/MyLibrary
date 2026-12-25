@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { isAuthenticated } from "@/lib/auth";
 import {
   MAX_PLAYERS,
+  categoryOf,
   addRound,
   createSheet,
   deleteRound,
@@ -40,7 +41,10 @@ function points(form: FormData, name: string): number {
 
 export async function createSheetAction(form: FormData): Promise<void> {
   await requireSession("/jeux/scores/nouvelle");
-  const title = text(form, "title") ?? "Partie";
+  const category = categoryOf(form.get("category"));
+  // Un rami n'a pas besoin de nom : « Rami » suffit.
+  const title = text(form, "title") ?? (category === "rami" ? "Rami" : null);
+  if (!title) redirect("/jeux/scores/nouvelle?categorie=autre&erreur=titre");
   const players: { name: string; startPoints: number }[] = [];
   // Le donneur est choisi par ligne du formulaire ; les lignes vides sont
   // sautées, d'où la conversion en place à la table.
@@ -55,7 +59,7 @@ export async function createSheetAction(form: FormData): Promise<void> {
   if (players.length < 2) redirect("/jeux/scores/nouvelle?erreur=joueurs");
 
   const { id } = await createSheet(
-    { title, lowWins: form.get("lowWins") === "on", firstDealer, loseAt: threshold(form), players },
+    { title, category, lowWins: form.get("lowWins") === "on", firstDealer, loseAt: threshold(form), players },
     text(form, "nonce") ?? crypto.randomUUID(),
   );
   revalidatePath("/jeux");
@@ -89,6 +93,7 @@ export async function updateSheetAction(form: FormData): Promise<void> {
   await requireSession(`/jeux/scores/${id}`);
   await updateSheet(id, {
     title: text(form, "title") ?? "Partie",
+    category: categoryOf(form.get("category")),
     lowWins: form.get("lowWins") === "on",
     firstDealer: Number(form.get("firstDealer") ?? 0) || 0,
     loseAt: threshold(form),

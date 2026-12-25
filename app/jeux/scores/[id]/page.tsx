@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { dealerIndex, getSheet, losers, rankPlayers } from "@/lib/scores";
+import { CATEGORIES, dealerIndex, getSheet, losers, rankPlayers } from "@/lib/scores";
 
 import { Masthead } from "../../../masthead";
 import { SubmitButton } from "../../../submit-button";
@@ -48,7 +48,8 @@ export default async function SheetPage({
       <Masthead />
       <Link href="/jeux/scores" className="back-link">‹ Feuilles de score</Link>
 
-      <div>
+      <div className="sheet-title">
+        <span className="badge neutral">{sheet.category === "rami" ? "Rami" : "Autre jeu"}</span>
         <h1 className="page-title">{sheet.title}</h1>
         <p className="subtitle">
           {finished ? "Partie terminée" : `Manche ${nextRound} · ${nextDealer.name} distribue`} ·{" "}
@@ -183,8 +184,16 @@ export default async function SheetPage({
         <form action={updateSheetAction} className="form">
           <input type="hidden" name="sheetId" value={sheet.id} />
           <label>
-            Jeu
+            Nom de la partie
             <input name="title" defaultValue={sheet.title} required />
+          </label>
+          <label>
+            Catégorie
+            <select name="category" defaultValue={sheet.category}>
+              {CATEGORIES.map(({ key }) => (
+                <option key={key} value={key}>{key === "rami" ? "Rami" : "Autre jeu"}</option>
+              ))}
+            </select>
           </label>
           <label className="check-row">
             <input type="checkbox" name="lowWins" defaultChecked={sheet.lowWins} />

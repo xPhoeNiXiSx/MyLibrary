@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { MAX_PLAYERS } from "@/lib/scores";
+import { CATEGORIES, MAX_PLAYERS, categoryOf } from "@/lib/scores";
 
 import { Masthead } from "../../../masthead";
 import { SubmitButton } from "../../../submit-button";
@@ -16,9 +16,17 @@ export const dynamic = "force-dynamic";
 export default async function NewSheetPage({
   searchParams,
 }: {
-  searchParams: Promise<{ titre?: string; j?: string | string[]; donneur?: string; erreur?: string }>;
+  searchParams: Promise<{
+    titre?: string;
+    categorie?: string;
+    j?: string | string[];
+    donneur?: string;
+    erreur?: string;
+  }>;
 }) {
-  const { titre, j, donneur, erreur } = await searchParams;
+  const { titre, categorie, j, donneur, erreur } = await searchParams;
+  // Sans précision : un titre qui parle de rami est un rami.
+  const category = categorie ? categoryOf(categorie) : /rami/i.test(titre ?? "") ? "rami" : "autre";
   const preset = (Array.isArray(j) ? j : j ? [j] : []).map((entry) => {
     const at = entry.lastIndexOf(":");
     return at > 0 ? { name: entry.slice(0, at), start: entry.slice(at + 1) } : { name: entry, start: "" };
@@ -34,10 +42,23 @@ export default async function NewSheetPage({
 
       <form action={createSheetAction} className="panel form">
         <input type="hidden" name="nonce" value={crypto.randomUUID()} />
+        <fieldset className="check-group">
+          <legend>Catégorie</legend>
+          <div className="chip-row">
+            {CATEGORIES.map(({ key, label }) => (
+              <label key={key} className="choice">
+                <input type="radio" name="category" value={key} defaultChecked={key === category} />
+                <span>{key === "rami" ? "Rami" : "Autre jeu"}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label>
-          Jeu
-          <input name="title" defaultValue={titre ?? ""} placeholder="Rami, Tarot, Skyjo…" required />
+          Nom de la partie
+          <input name="title" defaultValue={titre ?? ""} placeholder="Rami, Tarot, Skyjo…" />
+          <small>Facultatif pour un rami. Obligatoire pour un autre jeu.</small>
         </label>
+        {erreur === "titre" ? <p className="error">Donne le nom du jeu.</p> : null}
         <label className="check-row">
           <input type="checkbox" name="lowWins" defaultChecked />
           <span>

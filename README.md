@@ -30,10 +30,12 @@ Côté jeux de société :
 - **`/jeux/scores`** — feuilles de score : une partie (rami, tarot…), ses
   joueurs et leurs points de départ, puis une ligne par manche ; totaux et
   classement se calculent seuls. Le moins de points mène par défaut, comme au
-  rami. Le premier donneur se choisit à la création, puis la donne passe au
+  rami. Chaque partie est rangée en « Rami » ou « Autres jeux » ; la liste se
+  filtre par catégorie, et les feuilles d'avant la catégorie ont été rangées
+  d'après leur titre. Le premier donneur se choisit à la création, puis la donne passe au
   joueur suivant dans l'ordre de la table. Un seuil de défaite (500 par défaut,
   le plus courant au rami) signale qui a perdu.
-  `/jeux/scores/nouvelle?titre=Rami&j=Anaïs:108&j=Maman:26&donneur=Maman`
+  `/jeux/scores/nouvelle?categorie=rami&j=Anaïs:108&j=Maman:26&donneur=Maman`
   pré-remplit la création d'une partie déjà commencée
 
 ## Jeux de société

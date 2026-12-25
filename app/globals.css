@@ -1860,3 +1860,49 @@ button[type="submit"].link-button:hover {
 .player-fields .row > label.narrow {
   flex: 0 0 76px;
 }
+
+/* Choix de catégorie : des pastilles à cocher. */
+.form label.choice {
+  flex-direction: row;
+  cursor: pointer;
+}
+
+.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--glass-flat);
+  border: 1px solid var(--border-strong);
+  color: var(--fg-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.choice input:checked + span {
+  background: var(--accent-soft);
+  border-color: rgba(94, 234, 212, 0.5);
+  color: var(--accent);
+}
+
+.choice input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sheet-title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet-title .subtitle {
+  margin: 0;
+}

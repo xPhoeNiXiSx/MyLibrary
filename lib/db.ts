@@ -90,7 +90,7 @@ export async function isSchemaReady(): Promise<boolean> {
     `select exists (
        select 1 from information_schema.columns
         where table_schema = 'public' and table_name = 'score_sheets'
-          and column_name = 'lose_at'
+          and column_name = 'category'
      ) as present`,
   );
   return rows[0]?.present === true;

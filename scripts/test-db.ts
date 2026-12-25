@@ -108,8 +108,11 @@ async function main() {
   assert.equal(await isSchemaReady(), false);
   ok("une base vide est détectée comme non initialisée");
 
-  // Une base initialisée avant le dernier ajout au schéma doit le voir.
-  for (const statement of SCHEMA_STATEMENTS.slice(0, -1)) await query(statement);
+  // Une base initialisée avant le dernier ajout au schéma doit le voir. Le
+  // repère est la colonne testée par `isSchemaReady` : à faire suivre.
+  const marker = SCHEMA_STATEMENTS.findIndex((st) => st.includes("add column if not exists category"));
+  assert.ok(marker > 0);
+  for (const statement of SCHEMA_STATEMENTS.slice(0, marker)) await query(statement);
   assert.equal(await isSchemaReady(), false);
   ok("une base en retard d'une évolution est détectée comme à mettre à jour");
 
@@ -560,6 +563,7 @@ async function main() {
   const rami = await createSheet(
     {
       title: "Rami",
+      category: "rami",
       lowWins: true,
       firstDealer: 3,
       players: [
@@ -573,7 +577,7 @@ async function main() {
   );
   assert.equal(rami.created, true);
   assert.deepEqual(
-    await createSheet({ title: "Rami", lowWins: true, players: [{ name: "X", startPoints: 0 }, { name: "Y", startPoints: 0 }] }, "nonce-creation"),
+    await createSheet({ title: "Rami", category: "rami", lowWins: true, players: [{ name: "X", startPoints: 0 }, { name: "Y", startPoints: 0 }] }, "nonce-creation"),
     { id: rami.id, created: false },
   );
   ok("une feuille envoyée deux fois n'est créée qu'une fois");
@@ -611,7 +615,17 @@ async function main() {
   assert.deepEqual(losers(sheet.players, false, 110), []);
   ok("seuil de défaite : 500 par défaut, qui l'atteint a perdu");
 
-  await updateSheet(rami.id, { title: "Rami de Noël", lowWins: true, firstDealer: 9, loseAt: null });
+  const tarot = await createSheet(
+    { title: "Tarot", category: "autre", lowWins: false, players: [{ name: "A", startPoints: 0 }, { name: "B", startPoints: 0 }] },
+    "nonce-tarot",
+  );
+  assert.deepEqual((await listSheets("rami")).map((x) => x.title), ["Rami"]);
+  assert.deepEqual((await listSheets("autre")).map((x) => x.title), ["Tarot"]);
+  assert.equal((await listSheets()).length, 2);
+  await deleteSheet(tarot.id);
+  ok("les parties se rangent en rami ou autres jeux");
+
+  await updateSheet(rami.id, { title: "Rami de Noël", category: "rami", lowWins: true, firstDealer: 9, loseAt: null });
   assert.equal((await getSheet(rami.id))!.loseAt, null);
   assert.equal((await getSheet(rami.id))!.firstDealer, 3);
   ok("le premier donneur reste dans la table, même mal saisi");

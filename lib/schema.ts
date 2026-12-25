@@ -194,4 +194,13 @@ export const SCHEMA_STATEMENTS: string[] = [
   // Seuil de défaite : le premier qui atteint ce total a perdu (500 au rami
   // le plus souvent). `null` : pas de seuil.
   `alter table score_sheets add column if not exists lose_at integer default 500`,
+
+  // Catégorie d'une partie : le rami, ou un autre jeu.
+  `alter table score_sheets add column if not exists category text`,
+
+  // Les feuilles d'avant la catégorie sont rangées d'après leur titre. Ne
+  // touche que les lignes encore sans catégorie : le rejeu est sans effet.
+  `update score_sheets
+      set category = case when title ilike '%rami%' then 'rami' else 'autre' end
+    where category is null`,
 ];
