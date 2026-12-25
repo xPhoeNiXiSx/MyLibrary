@@ -22,6 +22,10 @@ export type ScoreSheet = {
   id: string;
   title: string;
   lowWins: boolean;
+  /** Place à la table de celui qui a distribué la manche 1. */
+  firstDealer: number;
+  /** Total qui fait perdre la partie, `null` s'il n'y en a pas. */
+  loseAt: number | null;
   createdAt: Date;
   finishedAt: Date | null;
   players: ScorePlayer[];
@@ -32,10 +36,30 @@ export type SheetSummary = {
   id: string;
   title: string;
   lowWins: boolean;
+  firstDealer: number;
   finishedAt: Date | null;
   rounds: number;
   players: { name: string; total: number }[];
 };
+
+/**
+ * Place à la table du donneur d'une manche : le premier donneur distribue la
+ * manche 1, puis la donne passe au joueur suivant, dans l'ordre de la table.
+ */
+export function dealerIndex(firstDealer: number, round: number, players: number): number {
+  if (players <= 0) return 0;
+  const start = ((firstDealer % players) + players) % players;
+  return (start + round - 1) % players;
+}
+
+/**
+ * Les joueurs qui ont atteint le seuil de défaite. Seulement quand le moins
+ * de points mène : à l'inverse, atteindre un total fait gagner, pas perdre.
+ */
+export function losers(players: ScorePlayer[], lowWins: boolean, loseAt: number | null): ScorePlayer[] {
+  if (!lowWins || loseAt === null) return [];
+  return players.filter((p) => p.total >= loseAt);
+}
 
 export type Ranked = ScorePlayer & { rank: number; leading: boolean };
 
@@ -59,13 +83,20 @@ export function rankPlayers(players: ScorePlayer[], lowWins: boolean): Ranked[] 
 }
 
 export async function createSheet(
-  input: { title: string; lowWins: boolean; players: { name: string; startPoints: number }[] },
+  input: {
+    title: string;
+    lowWins: boolean;
+    firstDealer?: number;
+    loseAt?: number | null;
+    players: { name: string; startPoints: number }[];
+  },
   nonce: string,
 ): Promise<{ id: string; created: boolean }> {
+  const firstDealer = Math.min(Math.max(input.firstDealer ?? 0, 0), Math.max(input.players.length - 1, 0));
   const inserted = await query<{ id: string }>(
-    `insert into score_sheets (title, low_wins, nonce) values ($1, $2, $3)
+    `insert into score_sheets (title, low_wins, nonce, first_dealer, lose_at) values ($1, $2, $3, $4, $5)
      on conflict (nonce) do nothing returning id`,
-    [input.title, input.lowWins, nonce],
+    [input.title, input.lowWins, nonce, firstDealer, input.loseAt === undefined ? 500 : input.loseAt],
   );
   if (!inserted[0]) {
     const existing = await query<{ id: string }>(`select id from score_sheets where nonce = $1`, [nonce]);
@@ -92,9 +123,14 @@ export async function getSheet(id: string): Promise<ScoreSheet | null> {
     id: string;
     title: string;
     low_wins: boolean;
+    first_dealer: number;
+    lose_at: number | null;
     created_at: string | Date;
     finished_at: string | Date | null;
-  }>(`select id, title, low_wins, created_at, finished_at from score_sheets where id = $1`, [id]);
+  }>(
+    `select id, title, low_wins, first_dealer, lose_at, created_at, finished_at from score_sheets where id = $1`,
+    [id],
+  );
   const sheet = sheets[0];
   if (!sheet) return null;
 
@@ -127,6 +163,8 @@ export async function getSheet(id: string): Promise<ScoreSheet | null> {
     id: sheet.id,
     title: sheet.title,
     lowWins: sheet.low_wins,
+    firstDealer: Number(sheet.first_dealer),
+    loseAt: sheet.lose_at === null ? null : Number(sheet.lose_at),
     createdAt: new Date(sheet.created_at),
     finishedAt: sheet.finished_at ? new Date(sheet.finished_at) : null,
     players: players.map((p) => ({
@@ -145,12 +183,13 @@ export async function listSheets(): Promise<SheetSummary[]> {
     id: string;
     title: string;
     low_wins: boolean;
+    first_dealer: number;
     finished_at: string | Date | null;
     rounds: number | string;
     names: string[];
     totals: (number | string)[];
   }>(
-    `select s.id, s.title, s.low_wins, s.finished_at,
+    `select s.id, s.title, s.low_wins, s.first_dealer, s.finished_at,
             (select count(*) from score_rounds r where r.sheet_id = s.id) as rounds,
             array_agg(p.name order by p.position) as names,
             array_agg(p.start_points + coalesce((
@@ -164,6 +203,7 @@ export async function listSheets(): Promise<SheetSummary[]> {
     id: r.id,
     title: r.title,
     lowWins: r.low_wins,
+    firstDealer: Number(r.first_dealer),
     finishedAt: r.finished_at ? new Date(r.finished_at) : null,
     rounds: Number(r.rounds),
     players: r.names.map((name, i) => ({ name, total: Number(r.totals[i]) })),
@@ -197,8 +237,19 @@ export async function deleteRound(sheetId: string, roundId: string): Promise<voi
   await query(`delete from score_rounds where id = $1 and sheet_id = $2`, [roundId, sheetId]);
 }
 
-export async function updateSheet(id: string, fields: { title: string; lowWins: boolean }): Promise<void> {
-  await query(`update score_sheets set title = $2, low_wins = $3 where id = $1`, [id, fields.title, fields.lowWins]);
+export async function updateSheet(
+  id: string,
+  fields: { title: string; lowWins: boolean; firstDealer: number; loseAt: number | null },
+): Promise<void> {
+  // La place est bornée au nombre de joueurs de la feuille.
+  await query(
+    `update score_sheets
+        set title = $2, low_wins = $3, lose_at = $5,
+            first_dealer = least(greatest($4::int, 0),
+              (select count(*) - 1 from score_players where sheet_id = $1))
+      where id = $1`,
+    [id, fields.title, fields.lowWins, fields.firstDealer, fields.loseAt],
+  );
 }
 
 export async function setFinished(id: string, finished: boolean): Promise<void> {

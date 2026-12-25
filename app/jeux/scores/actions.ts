@@ -26,6 +26,12 @@ function text(form: FormData, name: string): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
+/** Seuil de défaite : un entier positif, ou `null` si le champ est vide. */
+function threshold(form: FormData): number | null {
+  const value = text(form, "loseAt")?.replace(/\s/g, "");
+  return value && /^\d{1,6}$/.test(value) && Number(value) > 0 ? Number(value) : null;
+}
+
 /** Un entier, éventuellement négatif ; vide ou illisible vaut 0. */
 function points(form: FormData, name: string): number {
   const value = text(form, name)?.replace(/\s/g, "").replace("−", "-");
@@ -36,14 +42,20 @@ export async function createSheetAction(form: FormData): Promise<void> {
   await requireSession("/jeux/scores/nouvelle");
   const title = text(form, "title") ?? "Partie";
   const players: { name: string; startPoints: number }[] = [];
+  // Le donneur est choisi par ligne du formulaire ; les lignes vides sont
+  // sautées, d'où la conversion en place à la table.
+  const dealerRow = Number(form.get("dealer") ?? 0);
+  let firstDealer = 0;
   for (let i = 0; i < MAX_PLAYERS; i += 1) {
     const name = text(form, `name${i}`);
-    if (name) players.push({ name, startPoints: points(form, `start${i}`) });
+    if (!name) continue;
+    if (i === dealerRow) firstDealer = players.length;
+    players.push({ name, startPoints: points(form, `start${i}`) });
   }
   if (players.length < 2) redirect("/jeux/scores/nouvelle?erreur=joueurs");
 
   const { id } = await createSheet(
-    { title, lowWins: form.get("lowWins") === "on", players },
+    { title, lowWins: form.get("lowWins") === "on", firstDealer, loseAt: threshold(form), players },
     text(form, "nonce") ?? crypto.randomUUID(),
   );
   revalidatePath("/jeux");
@@ -75,7 +87,12 @@ export async function deleteRoundAction(form: FormData): Promise<void> {
 export async function updateSheetAction(form: FormData): Promise<void> {
   const id = text(form, "sheetId") ?? "";
   await requireSession(`/jeux/scores/${id}`);
-  await updateSheet(id, { title: text(form, "title") ?? "Partie", lowWins: form.get("lowWins") === "on" });
+  await updateSheet(id, {
+    title: text(form, "title") ?? "Partie",
+    lowWins: form.get("lowWins") === "on",
+    firstDealer: Number(form.get("firstDealer") ?? 0) || 0,
+    loseAt: threshold(form),
+  });
   revalidatePath("/jeux");
   redirect(`/jeux/scores/${id}`);
 }

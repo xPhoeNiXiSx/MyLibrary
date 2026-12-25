@@ -186,4 +186,12 @@ export const SCHEMA_STATEMENTS: string[] = [
 
   `create index if not exists score_rounds_sheet_idx
      on score_rounds (sheet_id, created_at)`,
+
+  // Qui distribue la manche 1, par sa place à la table. La donne passe
+  // ensuite au joueur suivant, dans l'ordre de la table.
+  `alter table score_sheets add column if not exists first_dealer integer not null default 0`,
+
+  // Seuil de défaite : le premier qui atteint ce total a perdu (500 au rami
+  // le plus souvent). `null` : pas de seuil.
+  `alter table score_sheets add column if not exists lose_at integer default 500`,
 ];

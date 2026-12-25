@@ -21,6 +21,8 @@ import { readSearchIds, readThings } from "../lib/bgg";
 import {
   addRound,
   createSheet,
+  dealerIndex,
+  losers,
   deleteRound,
   deleteSheet,
   getSheet,
@@ -559,6 +561,7 @@ async function main() {
     {
       title: "Rami",
       lowWins: true,
+      firstDealer: 3,
       players: [
         { name: "Anaïs", startPoints: 108 },
         { name: "Maman", startPoints: 26 },
@@ -581,6 +584,11 @@ async function main() {
   assert.equal(rankPlayers(sheet.players, false)[0].name, "Anaïs");
   ok("points de départ et classement, le moins de points en tête au rami");
 
+  assert.equal(sheet.firstDealer, 3);
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => sheet.players[dealerIndex(sheet.firstDealer, n, 4)].name), ["Thomas", "Anaïs", "Maman", "Nicolas", "Thomas"]);
+  assert.equal(dealerIndex(0, 1, 0), 0);
+  ok("la donne tourne dans l'ordre de la table à partir du premier donneur");
+
   const [anais, maman, nicolas, thomas] = sheet.players.map((p) => p.id);
   await addRound(rami.id, "manche-1", { [anais]: 0, [maman]: 15, [nicolas]: 30, [thomas]: 2 });
   await addRound(rami.id, "manche-1", { [anais]: 99, [maman]: 99, [nicolas]: 99, [thomas]: 99 });
@@ -597,7 +605,16 @@ async function main() {
 
   await deleteRound(rami.id, sheet.rounds[1].id);
   assert.deepEqual((await getSheet(rami.id))!.players.map((p) => p.total), [108, 41, 32, 2]);
-  await updateSheet(rami.id, { title: "Rami de Noël", lowWins: true });
+  assert.equal(sheet.loseAt, 500);
+  assert.deepEqual(losers(sheet.players, true, 110).map((p) => p.name), ["Anaïs"]);
+  assert.deepEqual(losers(sheet.players, true, null), []);
+  assert.deepEqual(losers(sheet.players, false, 110), []);
+  ok("seuil de défaite : 500 par défaut, qui l'atteint a perdu");
+
+  await updateSheet(rami.id, { title: "Rami de Noël", lowWins: true, firstDealer: 9, loseAt: null });
+  assert.equal((await getSheet(rami.id))!.loseAt, null);
+  assert.equal((await getSheet(rami.id))!.firstDealer, 3);
+  ok("le premier donneur reste dans la table, même mal saisi");
   await setFinished(rami.id, true);
   const listed = await listSheets();
   assert.equal(listed[0].title, "Rami de Noël");

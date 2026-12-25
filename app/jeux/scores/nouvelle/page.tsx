@@ -16,14 +16,15 @@ export const dynamic = "force-dynamic";
 export default async function NewSheetPage({
   searchParams,
 }: {
-  searchParams: Promise<{ titre?: string; j?: string | string[]; erreur?: string }>;
+  searchParams: Promise<{ titre?: string; j?: string | string[]; donneur?: string; erreur?: string }>;
 }) {
-  const { titre, j, erreur } = await searchParams;
+  const { titre, j, donneur, erreur } = await searchParams;
   const preset = (Array.isArray(j) ? j : j ? [j] : []).map((entry) => {
     const at = entry.lastIndexOf(":");
     return at > 0 ? { name: entry.slice(0, at), start: entry.slice(at + 1) } : { name: entry, start: "" };
   });
   const rows = Math.max(4, preset.length);
+  const dealer = Math.max(0, preset.findIndex((p) => p.name === donneur));
 
   return (
     <main className="page narrow games">
@@ -44,8 +45,13 @@ export default async function NewSheetPage({
             <small>Comme au rami, où les points sont des pénalités. Décoché, le plus de points mène.</small>
           </span>
         </label>
+        <label>
+            Perd à
+            <input name="loseAt" inputMode="numeric" defaultValue={"500"} placeholder="Pas de limite" />
+            <small>Le premier qui atteint ce total a perdu. Vide : pas de limite.</small>
+          </label>
         <fieldset className="check-group">
-          <legend>Joueurs et points déjà marqués</legend>
+          <legend>Joueurs dans l&apos;ordre de la table, points déjà marqués et premier donneur</legend>
           <div className="player-fields">
             {Array.from({ length: Math.min(MAX_PLAYERS, rows + 2) }, (_, i) => (
               <div className="row" key={i}>
@@ -57,9 +63,16 @@ export default async function NewSheetPage({
                   <span className="sr-only">Points de départ du joueur {i + 1}</span>
                   <input name={`start${i}`} inputMode="numeric" defaultValue={preset[i]?.start ?? ""} placeholder="0" />
                 </label>
+                <label className="dealer-pick">
+                  <input type="radio" name="dealer" value={i} defaultChecked={i === dealer} />
+                  <span>Donne</span>
+                </label>
               </div>
             ))}
           </div>
+          <small className="hint">
+            « Donne » : qui distribue la manche 1. La donne passe ensuite au joueur suivant de la liste.
+          </small>
         </fieldset>
         {erreur === "joueurs" ? <p className="error">Il faut au moins deux joueurs.</p> : null}
         <SubmitButton pending="Création…">Commencer la partie</SubmitButton>

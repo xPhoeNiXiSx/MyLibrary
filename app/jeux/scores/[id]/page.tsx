@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { getSheet, rankPlayers } from "@/lib/scores";
+import { dealerIndex, getSheet, losers, rankPlayers } from "@/lib/scores";
 
 import { Masthead } from "../../../masthead";
 import { SubmitButton } from "../../../submit-button";
@@ -36,6 +36,12 @@ export default async function SheetPage({
   const last = sheet.rounds.at(-1);
   const finished = sheet.finishedAt !== null;
   const hasStart = sheet.players.some((p) => p.startPoints !== 0);
+  const count = sheet.players.length;
+  const nextRound = sheet.rounds.length + 1;
+  const dealerOf = (round: number) => sheet.players[dealerIndex(sheet.firstDealer, round, count)];
+  const nextDealer = dealerOf(nextRound);
+  const lost = losers(sheet.players, sheet.lowWins, sheet.loseAt);
+  const lostIds = new Set(lost.map((p) => p.id));
 
   return (
     <main className="page narrow games">
@@ -45,25 +51,38 @@ export default async function SheetPage({
       <div>
         <h1 className="page-title">{sheet.title}</h1>
         <p className="subtitle">
-          {finished ? "Partie terminée" : `Manche ${sheet.rounds.length + 1}`} ·{" "}
+          {finished ? "Partie terminée" : `Manche ${nextRound} · ${nextDealer.name} distribue`} ·{" "}
           {sheet.lowWins ? "le moins de points mène" : "le plus de points mène"}
+          {sheet.lowWins && sheet.loseAt !== null ? ` · perdu à ${sheet.loseAt}` : ""}
         </p>
       </div>
+
+      {lost.length > 0 ? (
+        <p className="lost-banner" role="status">
+          {lost.map((p) => p.name).join(" et ")} {lost.length > 1 ? "ont" : "a"} atteint {sheet.loseAt} points :{" "}
+          perdu !{!finished ? " Tu peux terminer la partie en bas de page." : ""}
+        </p>
+      ) : null}
 
       {/* Classement */}
       <ol className="scoreboard">
         {ranked.map((p) => {
           const delta = last ? (last.points[p.id] ?? 0) : null;
           return (
-            <li key={p.id} className={p.leading ? "leading" : undefined}>
+            <li key={p.id} className={lostIds.has(p.id) ? "lost" : p.leading ? "leading" : undefined}>
               <span className="score-rank">{p.rank}</span>
               <span className="score-name">
-                {p.name}
+                <span className="score-player">{p.name}</span>
                 {p.leading ? <span className="badge">{finished ? "Gagnant" : "En tête"}</span> : null}
+                {lostIds.has(p.id) ? <span className="badge lost">Perdu</span> : null}
+                {!finished && p.id === nextDealer.id ? <span className="badge peach">Donne</span> : null}
               </span>
               <span className="score-total">
                 <em>{p.total}</em>
                 {delta !== null ? <small>{delta > 0 ? `+${delta}` : delta} à la dernière manche</small> : null}
+                {sheet.lowWins && sheet.loseAt !== null && !lostIds.has(p.id) ? (
+                  <small>{sheet.loseAt - p.total} avant {sheet.loseAt}</small>
+                ) : null}
               </span>
             </li>
           );
@@ -74,8 +93,8 @@ export default async function SheetPage({
       {!finished ? (
         <section>
           <div className="section-head">
-            <h2>Manche {sheet.rounds.length + 1}</h2>
-            <span>Vide = 0</span>
+            <h2>Manche {nextRound}</h2>
+            <span>{nextDealer.name} distribue</span>
           </div>
           <form action={addRoundAction} className="panel form">
             <input type="hidden" name="sheetId" value={sheet.id} />
@@ -121,7 +140,10 @@ export default async function SheetPage({
                 ) : null}
                 {sheet.rounds.map((r) => (
                   <tr key={r.id}>
-                    <th scope="row">{r.number}</th>
+                    <th scope="row">
+                      {r.number}
+                      <small className="round-dealer">{dealerOf(r.number).name}</small>
+                    </th>
                     {sheet.players.map((p) => (
                       <td key={p.id}>{r.points[p.id] ?? 0}</td>
                     ))}
@@ -167,6 +189,20 @@ export default async function SheetPage({
           <label className="check-row">
             <input type="checkbox" name="lowWins" defaultChecked={sheet.lowWins} />
             <span>Le moins de points mène</span>
+          </label>
+          <label>
+            Perd à
+            <input name="loseAt" inputMode="numeric" defaultValue={sheet.loseAt ?? ""} placeholder="Pas de limite" />
+            <small>Le premier qui atteint ce total a perdu. Vide : pas de limite.</small>
+          </label>
+          <label>
+            A distribué la manche 1
+            <select name="firstDealer" defaultValue={String(sheet.firstDealer)}>
+              {sheet.players.map((p, i) => (
+                <option key={p.id} value={i}>{p.name}</option>
+              ))}
+            </select>
+            <small>La donne passe ensuite au joueur suivant, dans l&apos;ordre de la table.</small>
           </label>
           <SubmitButton pending="Enregistrement…">Enregistrer</SubmitButton>
         </form>

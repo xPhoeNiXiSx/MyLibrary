@@ -87,7 +87,11 @@ export async function lastMigrationRun(): Promise<Date | null> {
  */
 export async function isSchemaReady(): Promise<boolean> {
   const rows = await query<{ present: boolean }>(
-    `select to_regclass('public.score_rounds_sheet_idx') is not null as present`,
+    `select exists (
+       select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'score_sheets'
+          and column_name = 'lose_at'
+     ) as present`,
   );
   return rows[0]?.present === true;
 }

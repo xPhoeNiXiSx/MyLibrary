@@ -22,7 +22,7 @@ import {
   type PlayersFilter,
 } from "@/lib/games";
 
-import { listSheets, rankPlayers } from "@/lib/scores";
+import { dealerIndex, listSheets, rankPlayers } from "@/lib/scores";
 
 import { migrateAction } from "../compte/actions";
 import { DatabaseErrorScreen, SetupScreen } from "../db-screens";
@@ -161,7 +161,10 @@ export default async function GamesPage({ searchParams }: { searchParams: Promis
                 </div>
                 <span className="series-line">
                   <span className="series-next">En tête : {leaders.map((p) => p.name).join(" et ")}</span>
-                  <span className="series-count"> · manche {sheet.rounds + 1}</span>
+                  <span className="series-count">
+                    {" "}· manche {sheet.rounds + 1} ·{" "}
+                    {sheet.players[dealerIndex(sheet.firstDealer, sheet.rounds + 1, sheet.players.length)]?.name} distribue
+                  </span>
                 </span>
               </div>
             </Link>
